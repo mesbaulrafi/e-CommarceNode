@@ -5,6 +5,7 @@ const {
   activeUser,
   deactiveUser,
   updateUser,
+  categoryUpdate,
 } = require("../controllers/adminController");
 const router = express.Router();
 
@@ -14,5 +15,6 @@ router.get("/active/user", activeUser);
 router.get("/deactive/user", deactiveUser);
 // router.post("/delete/user");
 router.post("/update/user/:id", updateUser);
+router.post("/category/status/change/:id", categoryUpdate);
 
 module.exports = router;
