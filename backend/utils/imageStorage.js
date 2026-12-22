@@ -1,15 +1,2 @@
-const multer = require("multer");
-
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, "./uploads");
-  },
-  filename: function (req, file, cb) {
-    let uniqueName = `eco-${Date.now()}`;
-    cb(null, uniqueName + "-" + file.originalname);
-  },
-});
-
-const upload = multer({ storage: storage });
-
-module.exports = upload;
+// Re-export the shared upload middleware to keep existing imports working.
+module.exports = require("../middlewares/upload").upload;

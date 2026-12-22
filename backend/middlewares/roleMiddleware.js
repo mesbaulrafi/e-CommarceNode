@@ -1,59 +1,63 @@
-const jwt = require("jsonwebtoken");
+const { verifyToken, TOKEN_TYPES } = require("../utils/token");
 
-let adminMiddleware = async (req, res, next) => {
-  let authorizationToken = req.headers.authorization;
+// Crash-safe authentication/authorization middleware factory.
+// - 401 when the Authorization header is missing or the token is invalid/expired
+// - 403 when the token is valid but the user's role is not allowed
+const authMiddleware = (roles = []) => {
+  return async (req, res, next) => {
+    const authorizationHeader = req.headers.authorization;
 
-  let token = authorizationToken.split(" ")[1];
+    if (
+      !authorizationHeader ||
+      typeof authorizationHeader !== "string" ||
+      !authorizationHeader.startsWith("Bearer ")
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "You are not logged in",
+      });
+    }
 
-  let decoded = jwt.verify(token, process.env.JWT_VERIFY_SECRET);
+    const token = authorizationHeader.split(" ")[1];
 
-  if (decoded.role !== "admin") {
-    return res.status(401).json({
-      success: false,
-      message: "You are not authorized",
-    });
-  } else {
-    next();
-  }
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "You are not logged in",
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = verifyToken(token, TOKEN_TYPES.ACCESS);
+    } catch (error) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired token",
+      });
+    }
+
+    req.user = decoded;
+
+    if (roles.length > 0 && !roles.includes(decoded.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized",
+      });
+    }
+
+    return next();
+  };
 };
 
-let vendorMiddleware = async (req, res, next) => {
-  let authorizationToken = req.headers.authorization;
+// Backward-compatible aliases so existing imports keep working.
+const adminMiddleware = authMiddleware(["admin"]);
+const vendorMiddleware = authMiddleware(["vendor", "admin"]);
+const userMiddleware = authMiddleware();
 
-  let token = authorizationToken.split(" ")[1];
-
-  let decoded = jwt.verify(token, process.env.JWT_VERIFY_SECRET);
-
-  if (decoded.role !== "vendor") {
-    return res.status(401).json({
-      success: false,
-      message: "You are not authorized",
-    });
-  } else {
-    next();
-  }
+module.exports = {
+  authMiddleware,
+  adminMiddleware,
+  vendorMiddleware,
+  userMiddleware,
 };
-
-let userMiddleware = async (req, res, next) => {
-  let authorizationToken = req.headers.authorization;
-  if (!authorizationToken) {
-    return res.status(401).json({
-      success: false,
-      message: "You are not login",
-    });
-  }
-  let token = authorizationToken.split(" ")[1];
-
-  let decoded = jwt.verify(token, process.env.JWT_VERIFY_SECRET);
-
-  if (!decoded) {
-    return res.status(401).json({
-      success: false,
-      message: "You are not login",
-    });
-  } else {
-    next();
-  }
-};
-
-module.exports = { adminMiddleware, vendorMiddleware, userMiddleware };
