@@ -11,13 +11,17 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+const getEmailFrom = () => process.env.EMAIL_FROM || process.env.NODEMAILER_EMAIL;
+const getFrontendUrl = () =>
+  (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+
 async function verificationEmail(email, token) {
   try {
     const info = await transporter.sendMail({
-      from: "nabil1000cc@gmail.com",
+      from: getEmailFrom(),
       to: email,
       subject: "Please Verify Your Email",
-      html: `<b>Verify Your Email <a href="http://localhost:5173/verify/${token}">Click here</a></b>`,
+      html: `<b>Verify Your Email <a href="${getFrontendUrl()}/verify/${token}">Click here</a></b>`,
     });
 
     console.log("Message sent: %s", info.messageId);
@@ -31,10 +35,10 @@ async function verificationEmail(email, token) {
 async function forgotPasswordEmail(email, token) {
   try {
     const info = await transporter.sendMail({
-      from: "nabil1000cc@gmail.com",
+      from: getEmailFrom(),
       to: email,
       subject: "Reset Password",
-      html: `<b>For resetting password <a href="http://localhost:5173/resetpassword/${token}">Click here</a></b>`,
+      html: `<b>For resetting password <a href="${getFrontendUrl()}/resetpassword/${token}">Click here</a></b>`,
     });
 
     console.log("Message sent: %s", info.messageId);
