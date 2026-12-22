@@ -1,14 +1,8 @@
 const mongoose = require("mongoose");
 
 const mongoDBConfig = async () => {
-  return mongoose
-    .connect(process.env.MONGODB_URL)
-    .then(() => {
-      console.log("mongoDB connected");
-    })
-    .catch((error) => {
-      console.log("mongoDB connection error:", error);
-    });
+  await mongoose.connect(process.env.MONGODB_URL);
+  console.log("mongoDB connected");
 };
 
 module.exports = mongoDBConfig;
