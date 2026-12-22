@@ -1,5 +1,15 @@
 let User = require("../models/userSchema");
 let Cat = require("../models/categorySchema");
+const bcrypt = require("bcrypt");
+
+const UPDATABLE_USER_FIELDS = [
+  "fullName",
+  "email",
+  "terms",
+  "role",
+  "status",
+  "isVerified",
+];
 
 let allUserController = async (req, res) => {
   let users = await User.find({}).select("-password");
@@ -45,7 +55,21 @@ let deactiveUser = async (req, res) => {
 
 let updateUser = async (req, res) => {
   let { id } = req.params;
-  await User.findByIdAndUpdate({ _id: id }, req.body, { new: true });
+
+  // Whitelist updatable fields to avoid mass assignment (e.g. role escalation).
+  const updates = {};
+  UPDATABLE_USER_FIELDS.forEach((field) => {
+    if (req.body[field] !== undefined) {
+      updates[field] = req.body[field];
+    }
+  });
+
+  // Allow password updates only when explicitly provided, and hash them.
+  if (req.body.password) {
+    updates.password = bcrypt.hashSync(req.body.password, 10);
+  }
+
+  await User.findByIdAndUpdate({ _id: id }, updates, { new: true });
 
   return res.status(200).json({
     success: true,
@@ -58,7 +82,7 @@ const categoryUpdate = async (req, res) => {
   const { status } = req.body;
 
   const updateCategory = await Cat.findByIdAndUpdate(
-    { id: id },
+    { _id: id },
     { status: status },
     { new: true },
   );

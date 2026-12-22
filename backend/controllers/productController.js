@@ -1,5 +1,8 @@
 const Product = require("../models/productSchema");
-const readSheet = require("read-excel-file/node");
+const Order = require("../models/orderSchema");
+const Rating = require("../models/review");
+const mongoose = require("mongoose");
+const { readSheet } = require("read-excel-file/node");
 
 // create product
 const createProduct = async (req, res) => {
@@ -9,11 +12,14 @@ const createProduct = async (req, res) => {
     shortDescription,
     price,
     discount,
+    discountType,
+    discountPrice,
     brand,
     category,
     subCategory,
     isMain,
     owner,
+    stock,
   } = req.body;
 
   if (
@@ -30,6 +36,25 @@ const createProduct = async (req, res) => {
       success: false,
       message: "Please fill all fields",
     });
+  }
+
+  if (discountType && discountPrice) {
+    if (discountType == "percent") {
+      let afterDiscount = (price * discountPrice) / 100;
+      if (afterDiscount >= price) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Discount",
+        });
+      }
+    } else {
+      if (discountPrice >= price) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Discount",
+        });
+      }
+    }
   }
 
   let images = [];
@@ -67,6 +92,8 @@ const createProduct = async (req, res) => {
     shortDescription,
     price,
     discount,
+    discountType,
+    discountPrice,
     brand,
     category,
     subCategory,
@@ -74,6 +101,7 @@ const createProduct = async (req, res) => {
     sku,
     images,
     owner,
+    stock,
   }).save();
 
   res.status(201).json({
@@ -179,18 +207,8 @@ const schema = {
     column: "price",
     type: Number,
   },
-  images: {
-    url: {
-      column: "images.url",
-      type: String,
-    },
-    isMain: {
-      column: "images.isMain",
-      type: Boolean,
-    },
-  },
-  discount: {
-    column: "discount",
+  discountPrice: {
+    column: "discountPrice",
     type: Number,
   },
   stock: {
@@ -199,6 +217,10 @@ const schema = {
   },
   status: {
     column: "status",
+    type: String,
+  },
+  images: {
+    column: "images.url",
     type: String,
   },
   sku: {
@@ -212,7 +234,6 @@ const schema = {
 };
 
 let bulkProductUpload = async (req, res) => {
-  console.log("hello", req.file);
   const { objects, errors } = await readSheet(req.file.path, { schema });
 
   if (errors) {
@@ -222,10 +243,11 @@ let bulkProductUpload = async (req, res) => {
       errors: errors,
     });
   }
+
   const products = objects.map((item) => {
     return {
       ...item,
-      slug: product.slug
+      slug: item.slug
         ? item.slug
         : item.title.toLowerCase().split(" ").join("-"),
       sku: item.sku
@@ -240,15 +262,88 @@ let bulkProductUpload = async (req, res) => {
     };
   });
 
-  console.log(products);
-
   await Product.insertMany(products);
 
   res.status(201).json({
     success: true,
-    message: "All product upload successfully",
+    message: "All product upload done",
   });
 };
+
+// single product by slug
+const getSingleProduct = async (req, res) => {
+  let { slug } = req.params;
+
+  let product = await Product.findOne({ slug: slug }).populate([
+    "category",
+    "subCategory",
+    "owner",
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    message: "Single Products",
+    product: product,
+  });
+};
+
+// product rating / review
+const ratingController = async (req, res) => {
+  let { user, productId, rating, comment } = req.body;
+
+  let arr = [];
+
+  req.files?.map((item) => {
+    arr.push({
+      url: item.path,
+    });
+  });
+
+  let existingOrder = await Order.findOne({
+    owner: user,
+    status: "PAID",
+    "products.productId._id": new mongoose.Types.ObjectId(productId),
+  });
+
+  if (!existingOrder) {
+    return res.status(400).json({
+      success: false,
+      message: "You are not eligible",
+    });
+  }
+
+  let review = new Rating({
+    user: user,
+    product: productId,
+    rating: rating,
+    comment: comment,
+    images: arr,
+  });
+
+  await review.save();
+
+  res.status(201).json({
+    success: true,
+    message: "Done",
+  });
+};
+
+// Fields that may be updated via the update-product endpoint.
+const UPDATABLE_PRODUCT_FIELDS = [
+  "title",
+  "description",
+  "shortDescription",
+  "price",
+  "discount",
+  "discountType",
+  "discountPrice",
+  "brand",
+  "category",
+  "subCategory",
+  "stock",
+  "status",
+  "owner",
+];
 
 // update product controller
 const updateProduct = async (req, res) => {
@@ -269,10 +364,17 @@ const updateProduct = async (req, res) => {
     });
   }
 
+  // Apply only whitelisted scalar fields.
+  UPDATABLE_PRODUCT_FIELDS.forEach((field) => {
+    if (req.body[field] !== undefined) {
+      exProduct[field] = req.body[field];
+    }
+  });
+
   const images = [...exProduct.images];
 
-  if (req.files) {
-    req.files.map((item) => {
+  if (req.files?.length > 0) {
+    req.files.forEach((item) => {
       images.push({
         url: item.path,
         isMain: false,
@@ -280,21 +382,48 @@ const updateProduct = async (req, res) => {
     });
   }
 
+  // Delete one image by index (index 0 handled correctly; "0" must not be treated as falsy).
+  const hasDeleteImage =
+    req.body.deleteImage !== undefined &&
+    req.body.deleteImage !== null &&
+    req.body.deleteImage !== "";
+
+  if (hasDeleteImage) {
+    const deleteIndex = Number(req.body.deleteImage);
+    if (
+      Number.isInteger(deleteIndex) &&
+      deleteIndex >= 0 &&
+      deleteIndex < images.length
+    ) {
+      const [removedImage] = images.splice(deleteIndex, 1);
+      // If the main image was removed, promote the first remaining image.
+      if (removedImage.isMain && images.length > 0) {
+        images[0].isMain = true;
+      }
+    }
+  }
+
+  // Set the main image by index (index 0 handled correctly).
+  const hasMainImage =
+    req.body.isMain !== undefined &&
+    req.body.isMain !== null &&
+    req.body.isMain !== "";
+
+  if (hasMainImage) {
+    const mainIndex = Number(req.body.isMain);
+    if (
+      Number.isInteger(mainIndex) &&
+      mainIndex >= 0 &&
+      mainIndex < images.length
+    ) {
+      images.forEach((item) => {
+        item.isMain = false;
+      });
+      images[mainIndex].isMain = true;
+    }
+  }
+
   exProduct.images = images;
-
-  await Product.findByIdAndUpdate(id, req.body, { new: true });
-  if (req.body.deleteImage) {
-    exProduct.images[0].isMain = true;
-    exProduct.images.splice(req.body.deleteImage, 1);
-  }
-
-  if (req.body.isMain) {
-    exProduct.images.map((item) => {
-      item.isMain = false;
-    });
-    exProduct.images[req.body.isMain].isMain = true;
-  }
-
   await exProduct.save();
 
   res.status(200).json({
@@ -312,4 +441,6 @@ module.exports = {
   ownerWiseProduct,
   bulkProductUpload,
   updateProduct,
+  getSingleProduct,
+  ratingController,
 };
