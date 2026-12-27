@@ -3,7 +3,7 @@ let Cart = require("../models/cartSchema");
 
 let createCart = async (req, res) => {
   let { productId, quantity = 1 } = req.body;
-  // Derive the acting user from the verified token instead of trusting req.body.
+  //  verified token req.body.
   const owner = req.user._id;
   const requestedQuantity = Number(quantity) > 0 ? Number(quantity) : 1;
 
@@ -64,7 +64,7 @@ let createCart = async (req, res) => {
 
 let increDecre = async (req, res) => {
   let { cartId, quantity, type } = req.body;
-  // Derive the acting user from the verified token instead of trusting req.body.
+  // user from the verified token .
   const owner = req.user._id;
   const amount = Number(quantity) > 0 ? Number(quantity) : 1;
 
@@ -120,7 +120,7 @@ let increDecre = async (req, res) => {
 };
 
 let getCart = async (req, res) => {
-  // Derive the acting user from the verified token instead of trusting req.body.
+  // user from the verified token..
   const owner = req.user._id;
 
   let carts = await Cart.find({ owner: owner }).populate("productId");

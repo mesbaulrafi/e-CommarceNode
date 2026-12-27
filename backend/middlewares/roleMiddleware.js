@@ -1,8 +1,6 @@
 const { verifyToken, TOKEN_TYPES } = require("../utils/token");
 
-// Crash-safe authentication/authorization middleware factory.
-// - 401 when the Authorization header is missing or the token is invalid/expired
-// - 403 when the token is valid but the user's role is not allowed
+
 const authMiddleware = (roles = []) => {
   return async (req, res, next) => {
     const authorizationHeader = req.headers.authorization;
@@ -50,7 +48,7 @@ const authMiddleware = (roles = []) => {
   };
 };
 
-// Backward-compatible aliases so existing imports keep working.
+
 const adminMiddleware = authMiddleware(["admin"]);
 const vendorMiddleware = authMiddleware(["vendor", "admin"]);
 const userMiddleware = authMiddleware();

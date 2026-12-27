@@ -1,7 +1,7 @@
 const path = require("path");
 const dotenv = require("dotenv");
 
-// Load the .env file that sits next to the backend folder (regardless of cwd).
+
 dotenv.config({ path: path.join(__dirname, "..", ".env") });
 
 const REQUIRED_ENV_KEYS = [

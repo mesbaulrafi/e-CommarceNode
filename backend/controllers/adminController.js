@@ -56,7 +56,7 @@ let deactiveUser = async (req, res) => {
 let updateUser = async (req, res) => {
   let { id } = req.params;
 
-  // Whitelist updatable fields to avoid mass assignment (e.g. role escalation).
+  // Whitelist updat.
   const updates = {};
   UPDATABLE_USER_FIELDS.forEach((field) => {
     if (req.body[field] !== undefined) {
@@ -64,7 +64,7 @@ let updateUser = async (req, res) => {
     }
   });
 
-  // Allow password updates only when explicitly provided, and hash them.
+  // Allow password updates and hash.
   if (req.body.password) {
     updates.password = bcrypt.hashSync(req.body.password, 10);
   }

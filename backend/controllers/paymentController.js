@@ -29,7 +29,7 @@ let paymentController = async (req, res) => {
     coupon,
   } = req.body;
 
-  // Derive the acting user from the verified token instead of trusting req.body.
+  // user from the verified token.
   const owner = req.user._id;
 
   let findCart = await Cart.find({ owner: owner })

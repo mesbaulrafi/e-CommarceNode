@@ -3,7 +3,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const multer = require("multer");
 
-// Resolve the uploads folder relative to this file so it works from any cwd.
+// uploads folder .
 const uploadsPath = path.join(__dirname, "..", "uploads");
 fs.mkdirSync(uploadsPath, { recursive: true });
 
