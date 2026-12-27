@@ -15,10 +15,7 @@ const {
   userMiddleware,
 } = require("./middlewares/roleMiddleware");
 const { uploadsPath } = require("./middlewares/upload");
-const {
-  notFoundHandler,
-  errorHandler,
-} = require("./middlewares/errorHandler");
+const { notFoundHandler, errorHandler } = require("./middlewares/errorHandler");
 const app = express();
 
 app.use(express.json());
